@@ -497,13 +497,22 @@ func RegisterIMChannelRoutes(r *gin.RouterGroup, imHandler *handler.IMHandler, g
 	}
 }
 
-// embedChannelIDFromPath extracts the channel id from an /embed/:channelID path.
+// embedChannelIDFromPath extracts the channel id from a supported embed page.
+// Keep the accepted subpages explicit: nginx uses this result to authorize the
+// HTML response before the embed SPA starts, so arbitrary nested paths must not
+// be treated as channel IDs.
 func embedChannelIDFromPath(path string) string {
 	const prefix = "/embed/"
 	if !strings.HasPrefix(path, prefix) {
 		return ""
 	}
 	rest := strings.TrimSuffix(strings.TrimPrefix(path, prefix), "/")
+	parts := strings.Split(rest, "/")
+	if len(parts) == 2 && parts[1] == "knowledge" {
+		rest = parts[0]
+	} else if len(parts) != 1 {
+		return ""
+	}
 	// Never authorize the first segment of a path that the browser/API can
 	// normalize to a different channel (including encoded slashes or dot paths).
 	if rest == "" || rest == "." || rest == ".." ||
