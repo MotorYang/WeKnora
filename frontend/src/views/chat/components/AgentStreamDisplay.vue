@@ -779,6 +779,10 @@
     :message-id="messageIdForArtifacts"
     :artifacts="liveArtifacts"
     :preview-index="artifactPreviewIndex"
+    :embed-channel-id="embeddedMode ? embedChannelId : undefined"
+    :embed-token="embeddedMode ? embedToken : undefined"
+    :embed-session-sig="embeddedMode ? embedSessionSig : undefined"
+    :embed-visitor-id="embeddedMode ? embedVisitorId : undefined"
   />
 </template>
 
@@ -1377,7 +1381,15 @@ const artifactRefContext = computed(() => {
   const sessionId = sessionIdForArtifacts.value;
   const messageId = messageIdForArtifacts.value;
   if (!sessionId || !messageId) return null;
-  return { sessionId, messageId };
+  const embedAccess = props.embeddedMode && props.embedChannelId && props.embedToken && props.embedSessionSig
+    ? {
+        channelId: props.embedChannelId,
+        token: props.embedToken,
+        sessionSig: props.embedSessionSig,
+        visitorId: props.embedVisitorId,
+      }
+    : undefined;
+  return { sessionId, messageId, embedAccess };
 });
 
 const artifactRefLabels = computed(() => ({

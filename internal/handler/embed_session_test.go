@@ -254,6 +254,40 @@ func TestEnsureEmbedSessionInvalidSig(t *testing.T) {
 	}
 }
 
+func TestEmbedArtifactEndpointsRejectInvalidSessionSig(t *testing.T) {
+	t.Setenv("SYSTEM_SIGNING_KEY", "")
+	t.Setenv("SYSTEM_AES_KEY", "test-embed-signing-key-32-bytes!!!")
+	ch := testEmbedChannel()
+	h := &EmbedChannelHandler{
+		sessionService: &stubSessionServiceForEmbed{
+			sessions: map[string]*types.Session{
+				testEmbedSessionID: validEmbedSession(ch),
+			},
+		},
+		sessionHandler: &session.Handler{},
+	}
+
+	for _, tc := range []struct {
+		name string
+		call func(*gin.Context)
+	}{
+		{name: "list", call: h.EmbedListMessageArtifacts},
+		{name: "download", call: h.EmbedDownloadMessageArtifact},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, w := newEnsureEmbedSessionCtx(ch, testEmbedSessionID, "invalid-signature")
+			c.Params = append(c.Params,
+				gin.Param{Key: "message_id", Value: "message-1"},
+				gin.Param{Key: "index", Value: "0"},
+			)
+			tc.call(c)
+			if w.Code != http.StatusForbidden {
+				t.Fatalf("status = %d, want %d, body = %s", w.Code, http.StatusForbidden, w.Body.String())
+			}
+		})
+	}
+}
+
 func TestEnsureEmbedSessionNotFound(t *testing.T) {
 	t.Setenv("SYSTEM_SIGNING_KEY", "")
 	t.Setenv("SYSTEM_AES_KEY", "test-embed-signing-key-32-bytes!!!")

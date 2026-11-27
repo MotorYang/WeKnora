@@ -50,6 +50,12 @@ export interface ArtifactRefMeta {
 export interface ArtifactRefContext {
   sessionId: string;
   messageId: string;
+  embedAccess?: {
+    channelId: string;
+    token: string;
+    sessionSig: string;
+    visitorId?: string;
+  };
 }
 
 export interface ArtifactRefLabels {
@@ -246,7 +252,8 @@ const artifactBlobState: ArtifactBlobState = (() => {
 })();
 
 function blobCacheKey(ctx: ArtifactRefContext, index: number): string {
-  return `${ctx.sessionId}\u0000${ctx.messageId}\u0000${index}`;
+  const plane = ctx.embedAccess ? `embed:${ctx.embedAccess.channelId}` : 'user';
+  return `${plane}\u0000${ctx.sessionId}\u0000${ctx.messageId}\u0000${index}`;
 }
 
 // 与 chatMarkdownRenderer 的流式图片骨架同一个类名，样式复用。
@@ -364,8 +371,11 @@ async function loadArtifactBlobURL(ctx: ArtifactRefContext, index: number): Prom
       try {
         // Imported lazily so parsing/rendering stays free of the axios
         // transport — those parts run in plain Node during unit tests.
-        const { downloadArtifact } = await import('@/api/chat');
-        const blob = await downloadArtifact(ctx.sessionId, ctx.messageId, index);
+        const blob = ctx.embedAccess
+          ? await (await import('@/api/embed')).downloadEmbedArtifact(
+              ctx.embedAccess, ctx.sessionId, ctx.messageId, index,
+            )
+          : await (await import('@/api/chat')).downloadArtifact(ctx.sessionId, ctx.messageId, index);
         const blobURL = URL.createObjectURL(blob);
         artifactBlobState.blobByKey.set(key, blobURL);
         return blobURL;

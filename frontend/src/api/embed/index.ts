@@ -1,5 +1,6 @@
 import { get, post, postUpload, put, del } from '@/utils/request'
 import { resolveEmbedBaseUrl } from '@/utils/embedBaseUrl'
+import type { ArtifactMeta } from '@/api/chat'
 
 export interface EmbedChannel {
   id: string
@@ -444,6 +445,41 @@ export async function createEmbedSession(channelId: string, token: string) {
     {},
     { headers: { Authorization: `Embed ${token}` } },
   )
+}
+
+export interface EmbedArtifactAccess {
+  channelId: string
+  token: string
+  sessionSig: string
+  visitorId?: string
+}
+
+export async function listEmbedMessageArtifacts(
+  access: EmbedArtifactAccess,
+  sessionId: string,
+  messageId: string,
+) {
+  return get<{ success: boolean; data: ArtifactMeta[] }>(
+    `/api/v1/embed/${encodeURIComponent(access.channelId)}/sessions/${encodeURIComponent(sessionId)}`
+      + `/messages/${encodeURIComponent(messageId)}/artifacts`,
+    { headers: embedSessionHeaders(access.token, access.sessionSig, access.visitorId) },
+  )
+}
+
+export async function downloadEmbedArtifact(
+  access: EmbedArtifactAccess,
+  sessionId: string,
+  messageId: string,
+  index: number,
+): Promise<Blob> {
+  return get<Blob>(
+    `/api/v1/embed/${encodeURIComponent(access.channelId)}/sessions/${encodeURIComponent(sessionId)}`
+      + `/messages/${encodeURIComponent(messageId)}/artifacts/${index}/download`,
+    {
+      headers: embedSessionHeaders(access.token, access.sessionSig, access.visitorId),
+      responseType: 'blob',
+    },
+  ) as unknown as Promise<Blob>
 }
 
 export async function exchangeEmbedSession(channelId: string, publishToken: string) {

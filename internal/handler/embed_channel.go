@@ -453,6 +453,35 @@ func (h *EmbedChannelHandler) EmbedLoadMessages(c *gin.Context) {
 	h.messageHandler.LoadMessages(c)
 }
 
+// EmbedListMessageArtifacts exposes generated-file metadata to an embed
+// visitor without requiring a normal user Bearer token. ensureEmbedSession
+// binds the request to the exact signed visitor session before the ordinary
+// artifact handler performs its ownership and message checks.
+func (h *EmbedChannelHandler) EmbedListMessageArtifacts(c *gin.Context) {
+	if err := h.ensureEmbedSession(c); err != nil {
+		return
+	}
+	if h.sessionHandler == nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "artifact service unavailable"})
+		return
+	}
+	h.sessionHandler.ListMessageArtifacts(c)
+}
+
+// EmbedDownloadMessageArtifact streams one generated file through the embed
+// authentication plane. The signed session handle prevents a channel token
+// from being used to enumerate or download another visitor's artifacts.
+func (h *EmbedChannelHandler) EmbedDownloadMessageArtifact(c *gin.Context) {
+	if err := h.ensureEmbedSession(c); err != nil {
+		return
+	}
+	if h.sessionHandler == nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "artifact service unavailable"})
+		return
+	}
+	h.sessionHandler.DownloadMessageArtifact(c)
+}
+
 func (h *EmbedChannelHandler) EmbedStopSession(c *gin.Context) {
 	if err := h.ensureEmbedSession(c); err != nil {
 		return

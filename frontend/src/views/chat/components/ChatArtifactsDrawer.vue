@@ -94,6 +94,10 @@
                 :session-id="sessionId"
                 :message-id="messageId"
                 :artifact-index="previewItem.index"
+                :embed-channel-id="embedChannelId"
+                :embed-token="embedToken"
+                :embed-session-sig="embedSessionSig"
+                :embed-visitor-id="embedVisitorId"
                 :file-type="previewFileType"
                 :file-name="previewItem.file_name"
                 :active="internalVisible"
@@ -180,6 +184,11 @@ import { computed, onMounted, onUnmounted, ref, watch, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { MessagePlugin } from 'tdesign-vue-next'
 import { downloadArtifact, listMessageArtifacts, type ArtifactMeta } from '@/api/chat'
+import {
+    downloadEmbedArtifact,
+    listEmbedMessageArtifacts,
+    type EmbedArtifactAccess,
+} from '@/api/embed'
 import { getFileIcon } from '@/utils/files'
 import { resolveFilePreviewExt } from '@/utils/filePreview'
 import DocumentPreview from '@/components/document-preview.vue'
@@ -194,6 +203,10 @@ const props = defineProps<{
     sessionId: string
     messageId: string
     artifacts?: ArtifactMeta[]
+    embedChannelId?: string
+    embedToken?: string
+    embedSessionSig?: string
+    embedVisitorId?: string
     /**
      * Open straight into this artifact's preview instead of the list. Set when
      * the drawer is opened by clicking an inline artifact card in the answer,
@@ -208,6 +221,14 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const previewActions = ref<HTMLElement | null>(null)
+
+const embedAccess = computed<EmbedArtifactAccess | null>(() => {
+    const channelId = props.embedChannelId?.trim() || ''
+    const token = props.embedToken?.trim() || ''
+    const sessionSig = props.embedSessionSig?.trim() || ''
+    if (!channelId || !token || !sessionSig) return null
+    return { channelId, token, sessionSig, visitorId: props.embedVisitorId?.trim() || undefined }
+})
 
 /** TDesign always follows @close with update:visible=false; swallow that when popping preview. */
 let suppressDrawerClose = false
@@ -329,7 +350,9 @@ watch(
         if (!props.sessionId || !props.messageId) return
         loading.value = true
         try {
-            const res: any = await listMessageArtifacts(props.sessionId, props.messageId)
+            const res: any = embedAccess.value
+                ? await listEmbedMessageArtifacts(embedAccess.value, props.sessionId, props.messageId)
+                : await listMessageArtifacts(props.sessionId, props.messageId)
             const data = (res && (res.data || res)) as ArtifactMeta[] | undefined
             fetched.value = Array.isArray(data) ? data : []
             applyRequestedPreview()
@@ -406,7 +429,9 @@ async function handleDownload(item: ArtifactMeta) {
     }
     downloading[item.index] = true
     try {
-        const blob = await downloadArtifact(props.sessionId, props.messageId, item.index)
+        const blob = embedAccess.value
+            ? await downloadEmbedArtifact(embedAccess.value, props.sessionId, props.messageId, item.index)
+            : await downloadArtifact(props.sessionId, props.messageId, item.index)
         const url = URL.createObjectURL(blob)
         const a = document.createElement('a')
         a.href = url

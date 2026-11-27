@@ -5,6 +5,7 @@ import { ref, shallowRef, watch, onMounted, onUnmounted, onErrorCaptured, nextTi
 import { getKnowledgeDetails, listKnowledgeFiles, previewKnowledgeFile } from '@/api/knowledge-base/index';
 import { previewTemporaryAttachment } from '@/api/chat/temporary-attachments';
 import { downloadArtifact } from '@/api/chat';
+import { downloadEmbedArtifact } from '@/api/embed';
 import hljs from 'highlight.js';
 import 'highlight.js/styles/github.css';
 import 'katex/dist/katex.min.css';
@@ -60,6 +61,10 @@ const props = defineProps<{
   attachmentId?: string;
   messageId?: string;
   artifactIndex?: number;
+  embedChannelId?: string;
+  embedToken?: string;
+  embedSessionSig?: string;
+  embedVisitorId?: string;
   fileType: string;
   fileName: string;
   active: boolean;
@@ -431,7 +436,8 @@ function getPreviewSourceKey(): string {
     Number.isInteger(props.artifactIndex) &&
     (props.artifactIndex as number) >= 0
   ) {
-    return `artifact:${props.sessionId}:${props.messageId}:${props.artifactIndex}`;
+    const plane = props.embedChannelId ? `embed:${props.embedChannelId}` : 'user';
+    return `artifact:${plane}:${props.sessionId}:${props.messageId}:${props.artifactIndex}`;
   }
   return '';
 }
@@ -457,6 +463,14 @@ async function fetchPreviewBlob(): Promise<Blob> {
     Number.isInteger(props.artifactIndex) &&
     (props.artifactIndex as number) >= 0
   ) {
+    if (props.embedChannelId && props.embedToken && props.embedSessionSig) {
+      return downloadEmbedArtifact({
+        channelId: props.embedChannelId,
+        token: props.embedToken,
+        sessionSig: props.embedSessionSig,
+        visitorId: props.embedVisitorId,
+      }, props.sessionId, props.messageId, props.artifactIndex as number);
+    }
     return downloadArtifact(props.sessionId, props.messageId, props.artifactIndex as number);
   }
   throw new Error('Missing preview source');
@@ -916,7 +930,9 @@ function applyLocate() {
 }
 
 watch(
-  () => [props.active, props.knowledgeId, props.sessionId, props.attachmentId, props.messageId, props.artifactIndex, props.sourceBlob, props.fileName, props.fileType],
+  () => [props.active, props.knowledgeId, props.sessionId, props.attachmentId, props.messageId, props.artifactIndex,
+    props.embedChannelId, props.embedToken, props.embedSessionSig, props.embedVisitorId,
+    props.sourceBlob, props.fileName, props.fileType],
   ([active]) => {
     if (active && getPreviewSourceKey()) {
       loadPreview();
